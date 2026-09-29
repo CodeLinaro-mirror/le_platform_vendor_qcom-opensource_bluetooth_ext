@@ -316,7 +316,8 @@ typedef struct {
 } btrc_vendor_interface_t;
 
 /** BT-RC CT Vendor callbacks. */
-typedef void (* btavrc_ctrl_getrcfeatures_vendor_callback) (bt_bdaddr_t *bd_addr, int features);
+typedef void (* btavrc_ctrl_getrcfeatures_vendor_callback) (bt_bdaddr_t *bd_addr, int features,
+                                                             uint16_t cover_art_psm);
 
 typedef void (* btavrc_ctrl_getcapability_rsp_vendor_callback) (bt_bdaddr_t *bd_addr, int cap_id,
                                  uint32_t* supported_values, int num_supported, uint8_t rsp_type);
@@ -365,6 +366,11 @@ typedef bt_status_t (* btavrc_ctrl_addtonowplaying_rsp_callback) (bt_bdaddr_t *b
 
 typedef bt_status_t (* btavrc_ctrl_search_rsp_callback) (bt_bdaddr_t *bd_addr, btrc_status_t rsp_status, uint16_t uid_counter, uint32_t num_item);
 
+typedef void (* btavrc_ctrl_cover_art_callback)(bt_bdaddr_t *bd_addr,
+                                                const char  *image_handle,
+                                                const char  *file_path,
+                                                uint32_t     file_size);
+
 
 /** BT-RC Controller Vendor callback structure. */
 typedef struct {
@@ -387,6 +393,8 @@ typedef struct {
     btavrc_ctrl_playitem_rsp_callback                               playitem_vendor_cb;
     btavrc_ctrl_addtonowplaying_rsp_callback                        addtonowplaying_vendor_cb;
     btavrc_ctrl_search_rsp_callback                                 search_vendor_cb;
+    btavrc_ctrl_getrcfeatures_vendor_callback                       getrcfeatures_cb;
+    btavrc_ctrl_cover_art_callback                                  cover_art_cb;
 
 } btrc_ctrl_vendor_callbacks_t;
 

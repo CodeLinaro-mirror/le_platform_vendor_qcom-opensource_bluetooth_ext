@@ -37,7 +37,7 @@ __BEGIN_DECLS
 #define BT_PROFILE_AV_RC_VENDOR_CTRL_ID "vendor_avrcp_ctrl"
 
 typedef enum {
- BTRC_FEAT_COVER_ART = 0x08,    /* cover art support */
+ BTRC_VENDOR_FEAT_COVER_ART = 0x08,    /* cover art support */
 } btrc_vendor_remote_features_t;
 
 typedef void (* btrc_vendor_ctrl_getrcfeatures_callback) (RawAddress *bd_addr, int features,

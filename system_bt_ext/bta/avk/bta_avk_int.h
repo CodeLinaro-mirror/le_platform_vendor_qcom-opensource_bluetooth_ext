@@ -578,6 +578,7 @@ typedef struct
     uint8_t   shdl;   /* stream handle (hdi + 1) */
     uint8_t   lidx;   /* (index+1) to LCB */
     tBTA_AVK_FEAT        peer_features;  /* peer features mask */
+    uint16_t  cover_art_psm; /* l2cap psm for cover art on remote */
     alarm_t   *br_conn_timer; /* timer to monitor browsing connection */
 } tBTA_AVK_RCB;
 #define BTA_AVK_NUM_RCB      (BTA_AVK_NUM_STRS  + 2)

@@ -245,6 +245,7 @@ typedef struct {
     bool                     br_connected;
     uint8_t                       rc_handle;
     tBTA_AVK_FEAT                rc_features;
+    uint16_t                      cover_art_psm;
     RawAddress                    rc_addr;
     uint16_t                      rc_pending_play;
     btif_avk_rc_cmd_ctxt_t          rc_pdu_info[MAX_CMD_QUEUE_LEN];
@@ -364,8 +365,24 @@ void btif_avk_rc_handle_rc_ctrl_features(int index)
                 getcapabilities_cmd(index, AVRC_CAP_COMPANY_ID);
             }
         }
+        /* BTA_AV_FEAT_CA (0x1000, system/bt) != BTA_AVK_FEAT_CA (0x0020, bluetooth_ext):
+         * peer_features is populated from bta_av_act.cc which uses BTA_AV_FEAT_CA=0x1000,
+         * so checking BTA_AVK_FEAT_CA (0x0020) would always fail. Use cover_art_psm != 0
+         * as the definitive indicator -- PSM is only non-zero when the TG advertises
+         * the cover art feature bit AND the L2CAP+OBEX stack is present in SDP. */
+        if (btif_avk_rc_cb[index].cover_art_psm != 0)
+        {
+            BTIF_TRACE_DEBUG("%s: rc_features |= BTRC_FEAT_COVER_ART psm: 0x%04x", __FUNCTION__,
+                    btif_avk_rc_cb[index].cover_art_psm);
+            rc_features |= BTRC_FEAT_COVER_ART;
+        }
         BTIF_TRACE_DEBUG("Update rc features to CTRL %d",rc_features);
         HAL_CBACK(btif_avk_rc_ctrl_callbacks, getrcfeatures_cb, &rc_addr, rc_features);
+        if (btif_avk_rc_ctrl_vendor_callbacks != NULL)
+        {
+            HAL_CBACK(btif_avk_rc_ctrl_vendor_callbacks, getrcfeatures_cb, &rc_addr, rc_features,
+                    btif_avk_rc_cb[index].cover_art_psm);
+        }
     }
 }
 #endif
@@ -583,6 +600,7 @@ static void btif_avk_rc_handle_rc_connect (tBTA_AVK_RC_OPEN *p_rc_open)
         BTIF_TRACE_DEBUG("Got RC OPEN on the index= %d", index);
         btif_avk_rc_cb[index].rc_addr = p_rc_open->peer_addr;
         btif_avk_rc_cb[index].rc_features = p_rc_open->peer_features;
+        btif_avk_rc_cb[index].cover_art_psm = p_rc_open->cover_art_psm;
         btif_avk_rc_cb[index].rc_vol_label = MAX_LABEL;
         btif_avk_rc_cb[index].rc_volume = MAX_VOLUME;
         btif_avk_rc_cb[index].rc_connected = TRUE;
@@ -654,6 +672,7 @@ static void btif_avk_rc_handle_rc_disconnect (tBTA_AVK_RC_CLOSE *p_rc_close)
     btif_avk_rc_cb[index].rc_addr = RawAddress::kEmpty;
     memset(btif_avk_rc_cb[index].rc_notif, 0, sizeof(btif_avk_rc_cb[index].rc_notif));
     btif_avk_rc_cb[index].rc_features = 0;
+    btif_avk_rc_cb[index].cover_art_psm = 0;
     btif_avk_rc_cb[index].rc_vol_label = MAX_LABEL;
     btif_avk_rc_cb[index].rc_volume = MAX_VOLUME;
     btif_avk_rc_cb[index].rc_play_processed = FALSE;
@@ -851,6 +870,14 @@ void btif_avk_rc_handler(tBTA_AVK_EVT event, tBTA_AVK *p_data)
                 return;
             }
             btif_avk_rc_cb[index].rc_features = p_data->rc_feat.peer_features;
+            btif_avk_rc_cb[index].cover_art_psm = p_data->rc_feat.cover_art_psm;
+            BTIF_TRACE_DEBUG("%s: BTA_AVK_RC_FEAT_EVT index=%d rc_features=0x%x psm=0x%04x",
+                __FUNCTION__, index,
+                btif_avk_rc_cb[index].rc_features,
+                btif_avk_rc_cb[index].cover_art_psm);
+            if (btif_avk_rc_cb[index].cover_art_psm == 0)
+                BTIF_TRACE_WARNING("%s: cover_art_psm is 0 -- BIP connect will be skipped",
+                    __FUNCTION__);
 #if (AVRC_CTLR_INCLUDED == TRUE)
             if ((btif_avk_rc_cb[index].rc_connected) && (btif_avk_rc_ctrl_callbacks != NULL))
             {

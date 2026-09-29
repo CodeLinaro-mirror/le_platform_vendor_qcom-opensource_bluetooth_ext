@@ -430,7 +430,7 @@ uint8_t bta_avk_rc_create(tBTA_AVK_CB *p_cb, uint8_t role, uint8_t shdl, uint8_t
     p_rcb->shdl = shdl;
     p_rcb->lidx = lidx;
     p_rcb->peer_features = 0;
-//  p_rcb->cover_art_psm = 0;
+    p_rcb->cover_art_psm = 0;
     alarm_free(p_rcb->br_conn_timer);
     p_rcb->br_conn_timer = alarm_new("bta_avk.br_conn_timer");
     if(lidx == (BTA_AVK_NUM_LINKS + 1))
@@ -658,6 +658,7 @@ void bta_avk_rc_opened(tBTA_AVK_CB *p_cb, tBTA_AVK_DATA *p_data)
 
     rc_open.peer_addr = p_data->rc_conn_chg.peer_addr;
     rc_open.peer_features = p_cb->rcb[i].peer_features;
+    rc_open.cover_art_psm = p_cb->rcb[i].cover_art_psm;
     rc_open.status = BTA_AVK_SUCCESS;
     APPL_TRACE_DEBUG("local features:x%x peer_features:x%x", p_cb->features,
                       rc_open.peer_features);
@@ -2140,7 +2141,7 @@ tBTA_AVK_FEAT bta_avk_src_check_peer_features (uint16_t service_uuid)
 ** Returns          tBTA_AVK_FEAT peer device feature mask
 **
 *******************************************************************************/
-tBTA_AVK_FEAT bta_avk_sink_check_peer_features (uint16_t service_uuid)
+tBTA_AVK_FEAT bta_avk_sink_check_peer_features (uint16_t service_uuid, uint16_t *p_psm)
 {
     tBTA_AVK_FEAT peer_features = 0;
     tBTA_AVK_CB   *p_cb = &bta_avk_cb;
@@ -2210,6 +2211,60 @@ tBTA_AVK_FEAT bta_avk_sink_check_peer_features (uint16_t service_uuid)
                             APPL_TRACE_DEBUG("peer supports browsing !~");
                         }
                     }
+                    if (service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET &&
+                        peer_rc_version >= AVRC_REV_1_6 &&
+                        (categories & AVRC_SUPF_TG_PLAYER_COVER_ART))
+                    {
+                        peer_features |= BTA_AVK_FEAT_CA;
+                        APPL_TRACE_DEBUG("peer supports cover art");
+                        if (p_psm != NULL)
+                        {
+                            p_attr = SDP_FindAttributeInRec(p_rec,
+                                    ATTR_ID_ADDITION_PROTO_DESC_LISTS);
+                            if (p_attr != NULL)
+                            {
+                                if (SDP_FindAvrcpCoverArtPSM(p_attr, p_psm) != TRUE)
+                                {
+                                    APPL_TRACE_ERROR("bta_avk_sink_check_peer_features: "
+                                        "SDP_FindAvrcpCoverArtPSM failed -- ");
+                                    *p_psm = 0;
+                                }
+                                else
+                                {
+                                    APPL_TRACE_DEBUG("bta_avk_sink_check_peer_features: "
+                                        "cover art PSM parsed OK: 0x%04X", *p_psm);
+                                }
+                            }
+                            else
+                            {
+                                APPL_TRACE_ERROR("bta_avk_sink_check_peer_features: "
+                                    "ATTR_ID_ADDITION_PROTO_DESC_LISTS not found in SDP record "
+                                    "-- cover art PSM cannot be fetched, psm=0");
+                                *p_psm = 0;
+                            }
+                        }
+                        else
+                        {
+                            APPL_TRACE_ERROR("bta_avk_sink_check_peer_features: "
+                                "p_psm is NULL, skipping PSM extraction");
+                        }
+                        APPL_TRACE_DEBUG("PSM for cover art obex l2cap channel 0x%04X", *p_psm);
+                    }
+                    else if (service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET)
+                    {
+                        if (peer_rc_version < AVRC_REV_1_6)
+                        {
+                            APPL_TRACE_DEBUG("bta_avk_sink_check_peer_features: "
+                                "peer AVRCP version 0x%04x < 1.6, cover art not supported",
+                                peer_rc_version);
+                        }
+                        else
+                        {
+                            APPL_TRACE_DEBUG("bta_avk_sink_check_peer_features: "
+                                "peer does not advertise AVRC_SUPF_TG_PLAYER_COVER_ART "
+                                "in supported features (categories=0x%04x)", categories);
+                        }
+                    }
                 }
             }
         }
@@ -2237,6 +2292,7 @@ void bta_avk_rc_disc_done(tBTA_AVK_DATA *p_data)
     tBTA_AVK_RC_FEAT rc_feat;
     uint8_t               rc_handle;
     tBTA_AVK_FEAT        peer_features = 0;  /* peer features mask */
+    uint16_t              cover_art_psm = 0;
     //UNUSED(p_data);
 
     APPL_TRACE_DEBUG("bta_avk_rc_disc_done disc:x%x", p_cb->disc);
@@ -2275,8 +2331,8 @@ void bta_avk_rc_disc_done(tBTA_AVK_DATA *p_data)
     if (p_cb->sdp_a2d_snk_handle)
     {
         /* This is Sink + CT + TG(Abs Vol) */
-        peer_features = bta_avk_sink_check_peer_features(UUID_SERVCLASS_AV_REM_CTRL_TARGET);
-        if (BTA_AVK_FEAT_ADV_CTRL & bta_avk_sink_check_peer_features(UUID_SERVCLASS_AV_REMOTE_CONTROL))
+        peer_features = bta_avk_sink_check_peer_features(UUID_SERVCLASS_AV_REM_CTRL_TARGET, &cover_art_psm);
+        if (BTA_AVK_FEAT_ADV_CTRL & bta_avk_sink_check_peer_features(UUID_SERVCLASS_AV_REMOTE_CONTROL, NULL))
             peer_features |= (BTA_AVK_FEAT_ADV_CTRL|BTA_AVK_FEAT_RCCT);
     }
     else if(p_cb->sdp_a2d_handle)
@@ -2313,6 +2369,7 @@ void bta_avk_rc_disc_done(tBTA_AVK_DATA *p_data)
                     if((rc_handle != BTA_AVK_RC_HANDLE_NONE) && (rc_handle < BTA_AVK_NUM_RCB))
                     {
                         p_cb->rcb[rc_handle].peer_features = peer_features;
+                        p_cb->rcb[rc_handle].cover_art_psm = cover_art_psm;
                     }
                     else
                     {
@@ -2346,8 +2403,10 @@ void bta_avk_rc_disc_done(tBTA_AVK_DATA *p_data)
     else if (rc_handle < BTA_AVK_NUM_RCB)
     {
         p_cb->rcb[rc_handle].peer_features = peer_features;
+        p_cb->rcb[rc_handle].cover_art_psm = cover_art_psm;
         rc_feat.rc_handle =  rc_handle;
         rc_feat.peer_features = peer_features;
+        rc_feat.cover_art_psm = cover_art_psm;
         if (p_scb == NULL)
         {
             /*
@@ -2400,6 +2459,7 @@ void bta_avk_rc_closed(tBTA_AVK_DATA *p_data)
 
 
             p_rcb->peer_features = 0;
+            p_rcb->cover_art_psm = 0;
             APPL_TRACE_DEBUG("       shdl:%d, lidx:%d", p_rcb->shdl, p_rcb->lidx);
             if(p_rcb->shdl)
             {
@@ -2479,7 +2539,8 @@ void bta_avk_rc_disc(uint8_t disc)
     tAVRC_SDP_DB_PARAMS db_params;
       uint16_t              attr_list[] = {ATTR_ID_SERVICE_CLASS_ID_LIST,
                                        ATTR_ID_BT_PROFILE_DESC_LIST,
-                                       ATTR_ID_SUPPORTED_FEATURES};
+                                       ATTR_ID_SUPPORTED_FEATURES,
+                                       ATTR_ID_ADDITION_PROTO_DESC_LISTS};
     uint8_t       hdi;
     tBTA_AVK_SCB *p_scb;
     RawAddress* p_addr = nullptr;
@@ -2522,7 +2583,7 @@ void bta_avk_rc_disc(uint8_t disc)
         {
             /* set up parameters */
             db_params.db_len = BTA_AVK_DISC_BUF_SIZE;
-            db_params.num_attr = 3;
+            db_params.num_attr = 4;
             db_params.p_db = p_cb->p_disc_db;
             db_params.p_attrs = attr_list;
 

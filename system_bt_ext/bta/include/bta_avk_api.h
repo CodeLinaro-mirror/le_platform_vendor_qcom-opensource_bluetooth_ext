@@ -370,6 +370,7 @@ typedef struct
     tBTA_AVK_FEAT    peer_features;
     RawAddress         peer_addr;
     tBTA_AVK_STATUS  status;
+    uint16_t          cover_art_psm;
 } tBTA_AVK_RC_OPEN;
 
 typedef struct
@@ -416,6 +417,7 @@ typedef struct
     uint8_t           rc_handle;
     tBTA_AVK_FEAT    peer_features;
     RawAddress         peer_addr;
+    uint16_t          cover_art_psm;
 } tBTA_AVK_RC_FEAT;
 
 /* data associated with BTA_AVK_REMOTE_CMD_EVT */
