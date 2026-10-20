@@ -3287,6 +3287,14 @@ void do_start_adv_set(char *p)
         periodic_params.max_interval = 800;
         // peridoc advertising should not be scannable, connectable, legacy, or anonymous advertising
         params.advertising_event_properties = 0;
+
+        uint8_t pa_data[] = {
+                                0x02, 0x01, 0x04, 0x05, 0x03, 0x00, 0x18, 0x01, 0x18,
+                                0x0D, 0x09, 0x50, 0x54, 0x53, 0x2D, 0x47, 0x41, 0x50,
+                                0x2D, 0x30, 0x36, 0x42, 0x38, 0x03, 0x19, 0x00, 0x00
+                            };
+
+        periodic_data.assign(pa_data, pa_data + sizeof(pa_data));
     } else if (pa_enable == 2) {//PAWR
         StartPawr();
         return;
