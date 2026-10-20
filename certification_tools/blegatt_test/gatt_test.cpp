@@ -3293,7 +3293,7 @@ void do_start_adv_set(char *p)
     }
 
     //adv data
-    uint8_t arr[] ={10,9,'G','A','T','T','-','T','O','O','L'};
+    uint8_t arr[] ={2,1,6,10,9,'G','A','T','T','-','T','O','O','L'};
     std::vector<uint8_t> adv_data(arr, arr + (sizeof(arr)/sizeof(arr[0])));
 
     sGattIfaceScan->advertiser->StartAdvertisingSet(base::Bind(&StartAdvertisingSetCb),
