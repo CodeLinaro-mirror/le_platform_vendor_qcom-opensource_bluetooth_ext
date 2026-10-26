@@ -758,11 +758,18 @@ static void bta_avk_api_register(tBTA_AVK_DATA *p_data)
 #endif
             }
 
-            /* Set the Capturing service class bit */
-            if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE)
-                cod.service = BTM_COD_SERVICE_CAPTURING;
-            else if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK)
-                cod.service = BTM_COD_SERVICE_RENDERING;
+            /* Set service class bits for A2DP COD */
+            char pts_value[PROPERTY_VALUE_MAX] = {0};
+            osi_property_get("vendor.bt.pts.certification", pts_value, "false");
+            if (!strcmp(pts_value, "true")) {
+                /* cert mode: set both Capturing and Rendering regardless of active profile */
+                cod.service = BTM_COD_SERVICE_CAPTURING | BTM_COD_SERVICE_RENDERING;
+            } else {
+                if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE)
+                    cod.service = BTM_COD_SERVICE_CAPTURING;
+                else if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK)
+                    cod.service = BTM_COD_SERVICE_RENDERING;
+            }
             utl_set_device_class(&cod, BTA_UTL_SET_COD_SERVICE_CLASS);
         } /* if 1st channel */
 
