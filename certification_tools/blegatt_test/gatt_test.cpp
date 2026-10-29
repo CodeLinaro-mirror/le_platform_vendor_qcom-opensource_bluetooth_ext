@@ -1164,11 +1164,13 @@ static void request_write_cb(int conn_id, int trans_id, const RawAddress& bda,
         if ((attr_handle == 0x0083) && ((value.size()+offset) != fixed_len_short_char))
         {
             status = invalid_attribute_value_len;
+            drop = true;
         }
         else if((curr_handle == attr_handle) && ((value.size()+offset) > curr_char_val_len))
         {
             printf("%s:: Invalid attribute value length for short char/desc \n", __FUNCTION__);
             status = invalid_attribute_value_len;
+            drop = true;
         }
     }
 
