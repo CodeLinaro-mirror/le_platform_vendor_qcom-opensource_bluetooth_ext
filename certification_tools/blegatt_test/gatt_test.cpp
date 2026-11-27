@@ -1164,11 +1164,13 @@ static void request_write_cb(int conn_id, int trans_id, const RawAddress& bda,
         if ((attr_handle == 0x0083) && ((value.size()+offset) != fixed_len_short_char))
         {
             status = invalid_attribute_value_len;
+            drop = true;
         }
         else if((curr_handle == attr_handle) && ((value.size()+offset) > curr_char_val_len))
         {
             printf("%s:: Invalid attribute value length for short char/desc \n", __FUNCTION__);
             status = invalid_attribute_value_len;
+            drop = true;
         }
     }
 
@@ -3287,13 +3289,21 @@ void do_start_adv_set(char *p)
         periodic_params.max_interval = 800;
         // peridoc advertising should not be scannable, connectable, legacy, or anonymous advertising
         params.advertising_event_properties = 0;
+
+        uint8_t pa_data[] = {
+                                0x02, 0x01, 0x04, 0x05, 0x03, 0x00, 0x18, 0x01, 0x18,
+                                0x0D, 0x09, 0x50, 0x54, 0x53, 0x2D, 0x47, 0x41, 0x50,
+                                0x2D, 0x30, 0x36, 0x42, 0x38, 0x03, 0x19, 0x00, 0x00
+                            };
+
+        periodic_data.assign(pa_data, pa_data + sizeof(pa_data));
     } else if (pa_enable == 2) {//PAWR
         StartPawr();
         return;
     }
 
     //adv data
-    uint8_t arr[] ={10,9,'G','A','T','T','-','T','O','O','L'};
+    uint8_t arr[] ={2,1,6,10,9,'G','A','T','T','-','T','O','O','L'};
     std::vector<uint8_t> adv_data(arr, arr + (sizeof(arr)/sizeof(arr[0])));
 
     sGattIfaceScan->advertiser->StartAdvertisingSet(base::Bind(&StartAdvertisingSetCb),
