@@ -889,11 +889,18 @@ static tAVRC_STS bta_avk_chk_notif_evt_id(tAVRC_MSG_VENDOR *p_vendor)
     tAVRC_STS   status = BTA_AVK_STS_NO_RSP;
     uint8_t       xx;
     uint16_t      u16;
-    uint8_t       *p = p_vendor->p_vendor_data + 2;
+    uint8_t       *p = NULL;
+
+    if (!p_vendor || !p_vendor->p_vendor_data ||
+        (p_vendor->vendor_len != 9))
+    {
+        return AVRC_STS_INTERNAL_ERR;
+    }
+    p = p_vendor->p_vendor_data + 2;
 
     BE_STREAM_TO_UINT16 (u16, p);
     /* double check the fixed length */
-    if ((u16 != 5) || (p_vendor->vendor_len != 9))
+    if (u16 != 5)
     {
         status = AVRC_STS_INTERNAL_ERR;
     }
@@ -936,6 +943,15 @@ tBTA_AVK_EVT bta_avk_proc_meta_cmd(tAVRC_RESPONSE  *p_rc_rsp, tBTA_AVK_RC_MSG *p
 
 #if (AVRC_METADATA_INCLUDED == TRUE)
 
+    if (!p_vendor || !p_vendor->p_vendor_data || (p_vendor->vendor_len == 0))
+    {
+        evt = 0;
+        p_rc_rsp->pdu = AVRC_PDU_INVALID;
+        p_rc_rsp->rsp.status = AVRC_STS_BAD_CMD;
+        *p_ctype = AVRC_RSP_REJ;
+        return evt;
+    }
+
     pdu = *(p_vendor->p_vendor_data);
     p_rc_rsp->pdu = pdu;
     *p_ctype = AVRC_RSP_REJ;
@@ -971,11 +987,16 @@ tBTA_AVK_EVT bta_avk_proc_meta_cmd(tAVRC_RESPONSE  *p_rc_rsp, tBTA_AVK_RC_MSG *p
         case AVRC_PDU_GET_CAPABILITIES:
             /* process GetCapabilities command without reporting the event to app */
             evt = 0;
+            if (p_vendor->vendor_len != 5)
+            {
+                p_rc_rsp->get_caps.status = AVRC_STS_INTERNAL_ERR;
+                break;
+            }
             u8 = *(p_vendor->p_vendor_data + 4);
             p = p_vendor->p_vendor_data + 2;
             p_rc_rsp->get_caps.capability_id = u8;
             BE_STREAM_TO_UINT16 (u16, p);
-            if ((u16 != 1) || (p_vendor->vendor_len != 5))
+            if (u16 != 1)
             {
                 p_rc_rsp->get_caps.status = AVRC_STS_INTERNAL_ERR;
             }
@@ -1220,11 +1241,12 @@ void bta_avk_rc_msg(tBTA_AVK_CB *p_cb, tBTA_AVK_DATA *p_data)
         else if (!(p_cb->features & BTA_AVK_FEAT_VENDOR)  &&
             p_data->rc_msg.msg.hdr.ctype <= AVRC_CMD_GEN_INQ)
         {
-           if(p_data->rc_msg.msg.vendor.p_vendor_data[0] == AVRC_PDU_INVALID)
+           if (p_vendor->p_vendor_data != NULL && p_vendor->vendor_len >= 5 &&
+               p_vendor->p_vendor_data[0] == AVRC_PDU_INVALID)
            {
            /* reject it */
               p_data->rc_msg.msg.hdr.ctype = BTA_AVK_RSP_REJ;
-              p_data->rc_msg.msg.vendor.p_vendor_data[4] = AVRC_STS_BAD_CMD;
+              p_vendor->p_vendor_data[4] = AVRC_STS_BAD_CMD;
            }
            else
               p_data->rc_msg.msg.hdr.ctype = BTA_AVK_RSP_NOT_IMPL;
